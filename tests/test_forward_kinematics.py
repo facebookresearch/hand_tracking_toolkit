@@ -61,9 +61,11 @@ class MockMANOLayer:
 
 
 class MockMANOHandModel(MANOHandModel):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
+        # pyrefly: ignore[bad-assignment]
         self.mano_layer_left = MockMANOLayer()
+        # pyrefly: ignore[bad-assignment]
         self.mano_layer_right = MockMANOLayer()
 
 
