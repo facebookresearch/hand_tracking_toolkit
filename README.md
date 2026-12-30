@@ -110,7 +110,7 @@ You can build a hand crop image dataset using the following code snippet:
 ```python
 from hand_tracking_toolkit.dataset import build_hand_dataset
 from hand_tracking_toolkit.visualization import visualize_hand_crop_data
-from hand_tracking_tooklit.hand_models.mano_hand_model import MANOHandModel
+from hand_tracking_toolkit.hand_models.mano_hand_model import MANOHandModel
 
 mano_layer = MANOHandModel("/path/to/mano/pkl/files")
 
@@ -232,15 +232,34 @@ a subset from the training set. To prepare the annotation files (same format as
 the submission files):
 
 ```sh
-$OUTPUT_DIR = /path/to/output/dir
-python3 scripts/write_annotations_files.py --input-dir /path/to/your/umetrack/subset --output-dir $OUTPUT_DIR
+# A new directory for the annotation files; the steps below stop if it
+# already exists, so older files are never renamed or packed
+OUTPUT_DIR=/path/to/new/output/dir
+# Absolute path of the directory that holds mano/MANO_LEFT.pkl and
+# mano/MANO_RIGHT.pkl (see "Downloading MANO assets")
+MANO_PARENT=/path/to/mano/parent
 
-# Rename the files by adding the dataset name as the suffix
-cd $OUTPUT_DIR
-for i in *.json; do mv "$i" "${i%.*}_umetrack.json"; done
+# The parentheses run these steps in a subshell, so the `cd` does not
+# change the directory the commands below run from, and `set -e` stops
+# at the first command that fails
+(
+  set -e
+  ls "$MANO_PARENT/mano/MANO_LEFT.pkl" "$MANO_PARENT/mano/MANO_RIGHT.pkl" > /dev/null
+  mkdir "$OUTPUT_DIR"
+  python3 scripts/write_annotations_files.py --input-dir /path/to/your/umetrack/subset --output-dir "$OUTPUT_DIR"
+  cd "$OUTPUT_DIR"
 
-# Pack everything into a tar file (optional: compress with gzip)
-tar -czf gt.tar.gz gt*.json /path/to/mano/dir
+  # Rename the files by adding the dataset name as the suffix
+  mv gt_pose.json gt_pose_umetrack.json
+  mv gt_shape.json gt_shape_umetrack.json
+  mv gt_landmarks.json gt_landmarks_umetrack.json
+
+  # Pack the three annotation files and the two MANO files, which the
+  # evaluation reads from mano/ (optional: compress with gzip)
+  tar -czf gt.tar.gz \
+    gt_pose_umetrack.json gt_shape_umetrack.json gt_landmarks_umetrack.json \
+    -C "$MANO_PARENT" mano/MANO_LEFT.pkl mano/MANO_RIGHT.pkl
+)
 ```
 
 After obtaining the submission files, pack the files similarly:
@@ -255,9 +274,9 @@ that runs on the challenge server):
 
 ```sh
 # pose estimation evaluation
-python3 scripts/run_evaluation.par --test-annotation-file ~/eval_files/gt.tar.gz --user-submission-file pose_submission.tar.gz --phase-codename pose_estimation
+python3 scripts/run_evaluation.py --test-annotation-file "$OUTPUT_DIR/gt.tar.gz" --user-submission-file pose_submission.tar.gz --phase-codename pose_estimation
 # shape estimation evaluation
-python3 scripts/run_evaluation.par --test-annotation-file ~/eval_files/gt.tar.gz --user-submission-file shape_submission.tar.gz --phase-codename shape_estimation
+python3 scripts/run_evaluation.py --test-annotation-file "$OUTPUT_DIR/gt.tar.gz" --user-submission-file shape_submission.tar.gz --phase-codename shape_estimation
 ```
 
 ## Citation
